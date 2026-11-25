@@ -15,7 +15,7 @@
 html[data-tema=noturno] .topo .simbolo { color: var(--marca-noite); }
 :root {
   /* Papéis no diurno (nota de identidade, tabela "Papéis"); o noturno troca o valor no bloco de temas do fim do arquivo. */
-  --fundo: #FFFFFF; --painel: #FFFFFF; --texto: #2F3437; --secundario: #6B6A67;
+  --fundo: #FFFFFF; --painel: #FFFFFF; --texto: #2F3437; --secundario: #686764;
   --linha: #EAEAEA; --suave: #F7F6F3; --destaque: #111111; --foco: #2747F5;
   --verde: #00695F; --verde-fundo: #D2EFEA; --vermelho: #B3261E; --vermelho-fundo: #FFF0E8;
   --amarelo: #8A5A00; --amarelo-fundo: #FBF3DB; --azul: #1F5FA0; --azul-fundo: #E1F3FE;

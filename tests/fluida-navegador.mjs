@@ -71,7 +71,7 @@ const estatico = http.createServer((pedido, resposta) => {
   // Também as páginas de paginas/gerar.py: a porta do cadastro, as de leitura e a folha delas (docs/PAGINAS.md).
   const entradaOuPorta = caminho === '/' || caminho === '/criar-conta/';
   const arquivo = path.join(RAIZ, caminho.endsWith('/') ? caminho + 'index.html' : caminho);
-  if (!arquivo.startsWith(RAIZ) || !/^\/(index\.html)?$|^\/[a-z0-9-]+\/$|^\/paginas\/estilo\.css$|^\/app\/public\/(?:(?:fontes|ilustracoes)\/)?[a-z0-9][a-z0-9-]*(?:\.[a-z0-9]+)+$|^\/manifest\.webmanifest$|^\/icones\/[a-z0-9.-]+$/.test(caminho) || !fs.existsSync(arquivo)) { resposta.writeHead(404); return resposta.end(); }
+  if (!arquivo.startsWith(RAIZ) || !/^\/(index\.html)?$|^\/[a-z0-9-]+\/$|^\/paginas\/(?:estilo\.css|quadro\.js)$|^\/app\/public\/(?:(?:fontes|ilustracoes)\/)?[a-z0-9][a-z0-9-]*(?:\.[a-z0-9]+)+$|^\/manifest\.webmanifest$|^\/icones\/[a-z0-9.-]+$/.test(caminho) || !fs.existsSync(arquivo)) { resposta.writeHead(404); return resposta.end(); }
   resposta.writeHead(200, {'Content-Type': {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json'}[path.extname(arquivo)]});
   // A política de conteúdo da entrada pública aponta para o intermediário real; no teste, para o simulado.
   resposta.end(entradaOuPorta ? fs.readFileSync(arquivo, 'utf8').replace('https://enem-ginga-conexao.sabrinaconradoadv.chatgpt.site', INTERMEDIARIO) : fs.readFileSync(arquivo));
@@ -666,6 +666,22 @@ await item('tema automático: relógio simulado ao meio-dia e às 22h em dois fu
   } finally { await relogioReal(); await escolherFuso(''); await p.avaliar('aplicarTema()'); }
   igual(await p.avaliar('prefs.fuso'), '', 'volta ao fuso do navegador');
 });
+// Limites exatos da regra de Dominique (claro das 6h às 18h, escuro fora disso) e a virada das 6h sem recarregar.
+await item('tema automático: limites 5:59, 6:00, 17:59 e 18:00 e troca às 6h sem recarregar', async () => {
+  await abrirConta(); await escolherTema('automatico');
+  try {
+    await escolherFuso('America/Sao_Paulo');
+    for (const [instante, esperado, hora] of [['2026-11-14T08:59:00Z', 'noturno', '05:59'], ['2026-11-14T09:00:00Z', 'diurno', '06:00'], ['2026-11-14T20:59:00Z', 'diurno', '17:59'], ['2026-11-14T21:00:00Z', 'noturno', '18:00'], ['2026-11-14T03:00:00Z', 'noturno', '00:00']]) {
+      igual(await p.avaliar(`temaEmVigor(new Date(${JSON.stringify(instante)}))`), esperado, `São Paulo às ${hora}`);
+    }
+    await p.avaliar('window.__semRecarregar = 2');
+    await relogioFalso('2026-11-14T08:59:58.500Z'); await p.avaliar('aplicarTema()'); igual(await temaNaPagina(), 'noturno', 'antes das 6h');
+    await p.esperar('document.documentElement.dataset.tema === "diurno"', 4000, 'troca às 6h');
+    igual(await p.avaliar('window.__semRecarregar'), 2, 'sem recarregar'); igual(await fundoDaPagina(), BRANCO, 'fundo branco às 6h');
+    // A escolha fica guardada na conta: "automatico" no armazenamento do navegador.
+    igual(await p.avaliar('JSON.parse(localStorage.getItem("pu.prefs.v1." + painel.conta.id)).tema'), 'automatico', 'automático guardado');
+  } finally { await relogioReal(); await escolherFuso(''); await p.avaliar('aplicarTema()'); }
+});
 let atrasarApp = false;
 p.aoEvento('Fetch.requestPaused', async ({requestId, request}) => {
   if (!atrasarApp || !/\/app\.js(\?|$)/.test(request.url)) return;
@@ -708,6 +724,8 @@ const PARES_NOTURNO = [
   ['--texto', '--fundo'], ['--linha', '--fundo'], ['--linha', '--folha'], ['--fio', '--fundo'], ['--fio', '--folha'], ['--fio', '--cartao'], ['--divisa', '--folha'],
   ['--verde', '--folha'], ['--vermelho', '--folha'], ['--amarelo', '--folha'], ['--amarelo', '--cartao']
 ];
+// No diurno só os pares em que há texto (ou o contorno de foco); as linhas decorativas não entram na conta de 4,5:1.
+const PARES_DIURNO = PARES_NOTURNO.filter(([a, b]) => !['--linha', '--fio', '--divisa'].includes(a));
 const CONTA_CONTRASTE = `const cor = t => (t.match(/[\\d.]+/g) || []).map(Number);
   const lum = ([r, g, b]) => [r, g, b].map(c => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
   const razao = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return Math.round((x + 0.05) / (y + 0.05) * 100) / 100; };`;
@@ -741,6 +759,28 @@ await item('tema noturno: contraste AA (4,5:1) em todo par de texto e fundo, com
   const foco = await p.avaliar(`(() => { ${CONTA_CONTRASTE} const e = document.querySelector('.opcao-tema:has(input:focus-visible)'); if (!e) return null; const c = getComputedStyle(e); return [c.outlineStyle, razao(cor(c.outlineColor), cor(getComputedStyle(document.documentElement).backgroundColor))]; })()`);
   certo(foco && foco[0] === 'solid' && foco[1] >= 4.5, 'contorno de foco visível e com contraste: ' + JSON.stringify(foco));
   await escolherTema('noturno');
+});
+// O mesmo teste de contraste no diurno: o automático usa os dois temas, então os dois precisam passar.
+await item('tema diurno: contraste AA (4,5:1) em todo par de texto e fundo e nas telas de dentro', async () => {
+  await abrirConta(); await escolherTema('diurno');
+  try {
+    igual(await temaNaPagina(), 'diurno', 'no diurno');
+    const medidas = await p.avaliar(`(() => { ${CONTA_CONTRASTE}
+      const sonda = document.createElement('span'); document.body.append(sonda);
+      const rgb = v => { sonda.style.color = 'var(' + v + ')'; return cor(getComputedStyle(sonda).color).slice(0, 3); };
+      const r = ${JSON.stringify(PARES_DIURNO)}.map(([a, b]) => [a, b, razao(rgb(a), rgb(b))]); sonda.remove(); return r; })()`);
+    igual(medidas.filter(([, , v]) => v < 4.5), [], 'pares de texto abaixo de 4,5:1 no diurno');
+    // Bordas que delimitam um controle: 3:1 (WCAG 1.4.11). As linhas decorativas (--linha, --divisa) ficam fora, como na norma.
+    const bordas = await p.avaliar(`(() => { ${CONTA_CONTRASTE} const sonda = document.createElement('span'); document.body.append(sonda); const rgb = v => { sonda.style.color = 'var(' + v + ')'; return cor(getComputedStyle(sonda).color).slice(0, 3); };
+      const r = [['--fio', '--fundo'], ['--fio', '--folha'], ['--fio', '--cartao']].map(([a, b]) => [a, b, razao(rgb(a), rgb(b))]); sonda.remove(); return r; })()`);
+    igual(bordas.filter(([, , v]) => v < 3), [], 'bordas de controle abaixo de 3:1 no diurno');
+    await p.avaliar('location.hash = "#estudar"'); await abrir(9); await marcar(9, errada(9)); await p.clicar('#conferir'); await p.esperar('document.querySelector("#ver-resposta")');
+    await dormir(450); igual(await varrerContraste(), [], 'segunda tentativa no diurno'); await p.clicar('#ver-resposta'); await p.esperar('document.querySelector("#proxima")'); await dormir(450);
+    igual(await varrerContraste(), [], 'questão corrigida com erro no diurno');
+    await abrir(10); await marcar(10, q(10).correta); await p.clicar('#conferir'); await p.esperar('document.querySelector("#proxima")'); await dormir(450);
+    igual(await varrerContraste(), [], 'questão corrigida com acerto no diurno');
+    for (const destino of ['#progresso', '#simulado', '#nota', '#conta', '#privacidade']) { await p.avaliar(`location.hash = "${destino}"`); await dormir(500); igual(await varrerContraste(), [], 'texto no diurno em ' + destino); }
+  } finally { await abrirConta(); await escolherTema('noturno'); }
 });
 await item('tema noturno: figura da prova sobre cartão claro, sem inverter as cores', async () => {
   await p.avaliar('location.hash = "#estudar"'); await abrir(5);
@@ -1186,7 +1226,8 @@ await item('endereços próprios: página de leitura sem JavaScript, sem pedido 
     certo(await p.semRolagemLateral(), 'sem rolagem lateral em ' + largura);
   }
   igual(pedidos.filter(u => !u.startsWith(URL_PUBLICA)), [], 'pedidos para fora do site');
-  igual(await p.avaliar('document.scripts.length - document.querySelectorAll("script[type=\'application/ld+json\']").length'), 0, 'nenhum script executável');
+  // Único script: o quadro.js, que tira a página de um quadro de outro site (achado N5), do próprio site e sem nada embutido.
+  igual(await p.avaliar('[...document.scripts].filter(s => s.type !== "application/ld+json").map(s => [s.getAttribute("src").split("?")[0], s.textContent.trim()])'), [['/paginas/quadro.js', '']], 'só o quadro.js como script executável');
   igual(await p.avaliar('[...document.querySelectorAll("a.botao")].map(a => a.getAttribute("href"))'), ['/criar-conta/'], 'chamada única para a porta do cadastro');
   igual(await p.avaliar('getComputedStyle(document.querySelector("h1")).fontFamily.split(",")[0]'), '"Bricolage Grotesque"', 'fonte de títulos da identidade');
 });
