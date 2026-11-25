@@ -81,4 +81,4 @@ As quatro tabelas usam `largo` e `compacta` (1ª coluna estreita, uma linha por 
 
 ## Limites
 
-As páginas de leitura não chamam o intermediário e não carregam nada de fora (política de conteúdo `default-src 'self'`, `connect-src 'none'`). JavaScript só nas que declaram `script` (`script-src 'self'`, um arquivo próprio); as demais ficam com `script-src 'none'`. Fontes e imagem de compartilhamento vêm do próprio site; a imagem de 1200 × 630 é a da entrada até existir uma por tipo de página (campo `imagem` do conteúdo).
+As páginas de leitura não chamam o intermediário e não carregam nada de fora (política de conteúdo `default-src 'self'`, `connect-src 'none'`). Todas levam `paginas/quadro.js` (script-src `'self'`, nada embutido), que esconde a página e sai do quadro quando outro site a abre dentro de um quadro (achado N5; o GitHub Pages não manda `X-Frame-Options`); JavaScript além disso só nas que declaram `script`, arquivos próprios. Fontes e imagem de compartilhamento vêm do próprio site; a imagem de 1200 × 630 é a da entrada até existir uma por tipo de página (campo `imagem` do conteúdo).

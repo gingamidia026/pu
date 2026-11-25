@@ -15,7 +15,7 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 DOCS = Path(os.environ.get('PU_DOCS') or RAIZ / 'docs')
-FRASE_DE_DURACAO = re.compile(r'(sess[ãa]o|sess[õo]es|cookie)[^.;\n]{0,90}?\b\d+\s*(horas?|dias?)\b|\b\d+\s*(horas?|dias?)\b[^.;\n]{0,40}?(sess[ãa]o|cookie)', re.I)
+FRASE_DE_DURACAO = re.compile(r'(sess[ãa]o|sess[õo]es|cookie|token|validade)[^.;\n]{0,90}?\b\d+\s*(horas?|dias?)\b|\b\d+\s*(horas?|dias?)\b[^.;\n]{0,40}?(sess[ãa]o|cookie|token|validade)', re.I)
 
 
 def dias_no_codigo():
@@ -27,7 +27,8 @@ def dias_no_codigo():
 
 
 def frases_de_duracao(pasta):
-    for arquivo in sorted(pasta.glob('*.md')):
+    # Os documentos da pasta e o registro de bugs da raiz (item 6 falava em 24 horas).
+    for arquivo in sorted(pasta.glob('*.md')) + [RAIZ / 'LISTA-DE-BUGS.md']:
         for numero, linha in enumerate(arquivo.read_text(encoding='utf-8').splitlines(), 1):
             for frase in re.split(r'(?<=[.;])\s', linha):
                 if FRASE_DE_DURACAO.search(frase):

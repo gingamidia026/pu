@@ -12,7 +12,7 @@ Autora: Dominique-Oliveira-ChatGPT🤖💚.
 
 5. 09/11/2026 · Dominique-Oliveira-ChatGPT🤖💚: domínio pu.gingamidia.com recebia “Failed to fetch”, pois CORS autorizava só GitHub Pages. Incluída a origem HTTPS exata, mantendo rejeição de origens arbitrárias. Teste: tests/intermediario.mjs cobre domínio atual, legado e origens recusadas; confirmação final no navegador público.
 
-6. 09/11/2026 · Dominique-Oliveira-ChatGPT🤖💚: sessão pública sumia ao atualizar. Token com validade local de até 24 horas, restaurado mediante validação pelo servidor; senha não armazenada; saída e 401 removem o token. Falha de rede preserva o acesso salvo para nova tentativa. Teste: tests/sessao-publica.cjs cobre recarga, nova aba, saída, revogação, expiração e rede indisponível.
+6. 09/11/2026 · Dominique-Oliveira-ChatGPT🤖💚: sessão pública sumia ao atualizar. Token com validade local de 24 horas na época (desde o commit 50c0f61, de 09/11/2026, a sessão e o token salvo duram 30 dias), restaurado mediante validação pelo servidor; senha não armazenada; saída e 401 removem o token. Falha de rede preserva o acesso salvo para nova tentativa. Teste: tests/sessao-publica.cjs cobre recarga, nova aba, saída, revogação, expiração e rede indisponível.
 
 7. 09/11/2026 · Dominique-Oliveira-ChatGPT🤖💚: login deslocado porque menu oculto reservava largura e main tinha limite sem centralização. Reforçado hidden e centralizado formulário na área disponível; retirada indicação de credenciais da conta demonstrativa. Testes: navegador em 320, 390, 768 e 1440 px, com medida de centro e largura; conta teste continua disponível.
 

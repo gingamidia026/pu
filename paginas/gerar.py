@@ -454,8 +454,10 @@ def pagina_de_leitura(pagina, paginas, inicio, molde, versao_estilo, imagem, ima
         'conferencia': '' if erro else conferencia_html(pagina, hoje or datetime.date.today()),
         'blocos': '\n'.join(html_bloco(b, paginas, marcar, pagina) for b in pagina.get('blocos', [])),
         'chamada': relacionadas_de(pagina, paginas) + chamada_de(pagina), 'menu': menu,
-        # Página sem script: script-src 'none'. Com o campo "script": só o arquivo do próprio site, nada embutido.
-        'script_src': "'self'" if pagina.get('script') else "'none'",
+        # Toda página de leitura leva quadro.js (proteção contra quadro de outro site, achado N5), então script-src é
+        # sempre 'self': só arquivos do próprio site, nada embutido. Os demais scripts só vêm do campo "script".
+        'script_src': "'self'",
+        'quadro': f'<script src="/paginas/quadro.js?v={versoes_script["quadro.js"]}"></script>\n',
         'script': ''.join(f'<script src="{endereco_do_script(s)}?v={(versoes_script or {})[s]}" defer></script>\n' for s in scripts_de(pagina)),
     }
     return Template(molde).substitute(valores)
@@ -522,7 +524,7 @@ def gerar(saida, marcar=False, raiz=RAIZ, conteudo=None, hoje=None):
     inicio = next(p for p in paginas if p['tipo'] == 'entrada')
     molde = (PASTA / 'molde.html').read_text(encoding='utf-8')
     versao_estilo = hashlib.sha256((PASTA / 'estilo.css').read_bytes()).hexdigest()[:10]
-    versoes_script = {s: hashlib.sha256(arquivo_do_script(s).read_bytes()).hexdigest()[:10] for p in paginas for s in scripts_de(p)}
+    versoes_script = {s: hashlib.sha256(arquivo_do_script(s).read_bytes()).hexdigest()[:10] for p in paginas for s in scripts_de(p) + ['quadro.js']}
     index_raiz = com_bloco((raiz / 'index.html').read_text(encoding='utf-8'), bloco_jsonld(inicio, inicio))
     index_app = com_bloco((raiz / 'app/public/index.html').read_text(encoding='utf-8'), bloco_jsonld(inicio, inicio))
     imagem = urlparse_caminho(meta_do_index(index_raiz, 'og:image'))

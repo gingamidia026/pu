@@ -190,17 +190,15 @@ class Paginas(unittest.TestCase):
                     self.assertIn(trecho, politica)
                 scripts = re.findall(r'<script\b([^>]*)>', lida.texto)
                 externos = [a for a in scripts if 'application/ld+json' not in a]
-                if pagina.get('script'):
-                    # Só os arquivos que a página declara, do próprio site, na ordem, e a política passa a 'self' (nada embutido).
-                    self.assertIn("script-src 'self'", politica)
-                    self.assertNotIn('unsafe-inline', politica)
-                    declarados = gerar.scripts_de(pagina)
-                    self.assertEqual(len(externos), len(declarados), externos)
-                    for atributos, nome in zip(externos, declarados):
-                        self.assertRegex(atributos, r'^ src="' + re.escape(gerar.endereco_do_script(nome)) + r'\?v=[0-9a-f]{10}" defer$')
-                else:
-                    self.assertIn("script-src 'none'", politica)
-                    self.assertEqual(externos, [], 'script numa página que não declara')
+                # Toda página leva primeiro quadro.js (proteção contra quadro de outro site, N5), sem defer para esconder a
+                # página antes de ela aparecer; depois, só os arquivos que declara, do próprio site, na ordem (nada embutido).
+                self.assertIn("script-src 'self'", politica)
+                self.assertNotIn('unsafe-inline', politica)
+                declarados = gerar.scripts_de(pagina)
+                self.assertEqual(len(externos), 1 + len(declarados), externos)
+                self.assertRegex(externos[0], r'^ src="/paginas/quadro\.js\?v=[0-9a-f]{10}"$')
+                for atributos, nome in zip(externos[1:], declarados):
+                    self.assertRegex(atributos, r'^ src="' + re.escape(gerar.endereco_do_script(nome)) + r'\?v=[0-9a-f]{10}" defer$')
                 # Nenhum script embutido executável: só o bloco de dados estruturados.
                 self.assertEqual(len(re.findall(r'<script type="application/ld\+json">', lida.texto)), 1)
                 self.assertNotRegex(lida.texto, r'\son[a-z]+="', 'atributo de evento embutido')
