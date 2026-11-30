@@ -49,7 +49,7 @@ if (publico) {
 }
 // Preferências ficam separadas por conta, para não passarem de uma pessoa a outra no mesmo aparelho.
 // tema: automatico, diurno ou noturno; fuso: vazio segue o do navegador; sons: acerto e erro na correção imediata.
-const PREFS_PADRAO = {meta: 5, foco: null, alvo: null, dicaChute: false, atalhos: true, semCronometro: false, tema: 'automatico', fuso: '', sons: true};
+const PREFS_PADRAO = {meta: 5, foco: null, alvo: null, dicaChute: false, atalhos: true, semCronometro: false, tema: 'automatico', fuso: '', sons: true, mascote: null};
 let prefs = {...PREFS_PADRAO};
 const chavePrefs = () => `${CHAVES.prefs}.${painel?.conta?.id ?? 0}`;
 function carregarPrefs() {
@@ -57,10 +57,66 @@ function carregarPrefs() {
   if (![3, 5, 10, 20].includes(prefs.meta)) prefs.meta = 5;
   if (!Object.hasOwn(TEMAS, prefs.tema)) prefs.tema = 'automatico';
   if (prefs.fuso && !fusoValido(prefs.fuso)) prefs.fuso = '';
+  if (!MASCOTES.some(m => m[0] === prefs.mascote)) prefs.mascote = null;
+  acertarMascoteNoMenu();
   // O tema entra aqui, antes de qualquer tela de dentro ser desenhada.
   aplicarTema();
 }
 const salvarPrefs = () => { if (painel?.conta) guarda.gravar(chavePrefs(), prefs); };
+
+// ---------- Mascote como foto de perfil ----------
+// Doze bichinhos prontos (pasta mascotes/, SVG redondos). A escolha fica nas preferências da conta, neste navegador: o intermediário público
+// só aceita as rotas já combinadas, então não há campo novo no servidor. Sem envio de foto própria.
+const MASCOTES = [['onca', 'Onça'], ['arara', 'Arara'], ['tucano', 'Tucano'], ['capivara', 'Capivara'], ['tatu', 'Tatu'], ['preguica', 'Preguiça'], ['lobo-guara', 'Lobo-guará'], ['sapo', 'Sapo'], ['peixe', 'Peixe'], ['coruja', 'Coruja'], ['macaco', 'Macaco'], ['tartaruga', 'Tartaruga']];
+const PASTA_MASCOTES = publico ? '/app/public/mascotes/' : '/mascotes/';
+const mascoteHtml = (id, classe = 'mascote') => `<img class="${classe}" src="${PASTA_MASCOTES}mascote-${id}.svg" alt="" width="128" height="128" decoding="async">`;
+function acertarMascoteNoMenu() {
+  const elo = document.querySelector('#menu a[href="#conta"]'); if (!elo) return;
+  const atual = elo.querySelector('.mascote-menu'); const icone = elo.querySelector('svg');
+  if (!prefs.mascote) { if (atual) atual.remove(); if (icone) icone.removeAttribute('hidden'); return; }
+  if (icone) icone.setAttribute('hidden', '');
+  if (atual) { if (atual.dataset.id === prefs.mascote) return; atual.remove(); }
+  elo.insertAdjacentHTML('afterbegin', mascoteHtml(prefs.mascote, 'mascote-menu').replace('<img ', `<img data-id="${prefs.mascote}" `));
+}
+const escolhaMascoteHtml = () => `<h2>Foto de perfil</h2><p class="secundario">Escolha um mascote para ser a sua foto. Não é preciso enviar nenhum arquivo. A escolha fica salva nesta conta, neste navegador.</p><div class="grade-mascotes" role="group" aria-label="Mascote da foto de perfil">${MASCOTES.map(([id, nome]) => `<button type="button" class="mascote-opcao" data-mascote="${id}" aria-pressed="${prefs.mascote === id}">${mascoteHtml(id)}<span>${nome}</span></button>`).join('')}</div><div class="modos"><button type="button" class="discreto" id="sem-mascote"${prefs.mascote ? '' : ' disabled'}>Voltar ao ícone padrão</button></div>`;
+function ligarEscolhaMascote() {
+  const marcar = () => { $$('[data-mascote]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mascote === prefs.mascote))); const sem = $('#sem-mascote'); if (sem) sem.disabled = !prefs.mascote; const foto = $('#foto-conta'); if (foto) foto.innerHTML = prefs.mascote ? mascoteHtml(prefs.mascote, 'mascote-conta') : ''; acertarMascoteNoMenu(); };
+  $$('[data-mascote]').forEach(b => b.onclick = () => { prefs.mascote = b.dataset.mascote; salvarPrefs(); marcar(); informar(`Foto de perfil: ${MASCOTES.find(m => m[0] === prefs.mascote)[1]}.`); });
+  const sem = $('#sem-mascote'); if (sem) sem.onclick = () => { prefs.mascote = null; salvarPrefs(); marcar(); informar('Foto de perfil: ícone padrão.'); };
+}
+
+// ---------- Medição anônima de visitas (só no endereço público, só depois do "Tudo bem") ----------
+// O script coleta-ginga.js (anônimo, sem cookies) só é carregado depois do consentimento. A escolha fica em pu.medicao.v1 ("sim" ou "nao").
+const CHAVE_MEDICAO = 'pu.medicao.v1';
+const CAIXA_MEDICAO = 'https://ginga-medicao-caixa.ginga-midia.workers.dev/coleta';
+const escolhaMedicao = () => { const v = guarda.ler(CHAVE_MEDICAO); return v === 'sim' || v === 'nao' ? v : null; };
+function carregarMedicao() {
+  if (document.querySelector('script[data-cliente="pu"]')) return;
+  const tag = document.createElement('script');
+  tag.src = '/coleta-ginga.js'; tag.dataset.cliente = 'pu'; tag.dataset.caixa = CAIXA_MEDICAO; tag.dataset.caminhos = '/,/criar-conta'; tag.defer = true;
+  document.body.appendChild(tag);
+}
+function decidirMedicao(valor) {
+  guarda.gravar(CHAVE_MEDICAO, valor);
+  document.querySelector('.aviso-medicao')?.remove();
+  if (valor === 'sim') carregarMedicao();
+  const estado = $('#estado-medicao'); if (estado) desenharEstadoMedicao();
+}
+function avisoMedicao() {
+  if (!publico || escolhaMedicao() || document.querySelector('.aviso-medicao')) return;
+  const aviso = document.createElement('section');
+  aviso.className = 'aviso-medicao'; aviso.setAttribute('aria-label', 'Medição anônima de visitas');
+  aviso.innerHTML = '<p>O PU mede as visitas de forma anônima, sem cookies e sem ligar a visita a você: páginas abertas, de onde você veio, tempo na página e até onde rolou. Não entram nome, e-mail, respostas nem senha. <a href="#privacidade">Saiba mais</a></p><div class="acoes"><button type="button" data-medicao="sim">Tudo bem</button><button type="button" class="discreto" data-medicao="nao">Recusar</button></div>';
+  aviso.querySelectorAll('[data-medicao]').forEach(b => b.onclick = () => decidirMedicao(b.dataset.medicao));
+  document.body.appendChild(aviso);
+}
+function desenharEstadoMedicao() {
+  const lugar = $('#estado-medicao'); if (!lugar) return;
+  const e = escolhaMedicao();
+  lugar.innerHTML = `<p class="secundario">${e === 'sim' ? 'Você permitiu a medição anônima neste navegador.' : e === 'nao' ? 'Você recusou a medição anônima neste navegador.' : 'Você ainda não escolheu sobre a medição anônima neste navegador.'}</p><div class="modos"><button type="button" class="ficha" data-medicao="sim" aria-pressed="${e === 'sim'}">Permitir</button><button type="button" class="ficha" data-medicao="nao" aria-pressed="${e === 'nao'}">Recusar</button></div>`;
+  lugar.querySelectorAll('[data-medicao]').forEach(b => b.onclick = () => { decidirMedicao(b.dataset.medicao); informar(b.dataset.medicao === 'sim' ? 'Medição anônima permitida.' : 'Medição anônima recusada. Vale a partir da próxima página aberta.'); });
+}
+if (publico) { if (escolhaMedicao() === 'sim') carregarMedicao(); else avisoMedicao(); }
 
 // ---------- Estado ----------
 let painel = null;
@@ -1266,7 +1322,8 @@ function ligarEscolhaProvas() {
 
 // ---------- Conta, dispositivos e dados ----------
 async function verConta() {
-  tela(`${cabecaHtml('Sua conta', {selo: 'capelo', lide: escapar(painel.conta.nome)})}
+  tela(`${cabecaHtml('Sua conta', {selo: 'capelo', lide: `<span class="foto-conta" id="foto-conta">${prefs.mascote ? mascoteHtml(prefs.mascote, 'mascote-conta') : ''}</span>${escapar(painel.conta.nome)}`})}
+${escolhaMascoteHtml()}
 ${escolhaProvasHtml()}
 <h2>Meta do dia</h2><p class="secundario">Quantas questões contam como o dia feito. Comece pequeno: dá para fazer mais quando quiser.</p><div class="modos" role="group" aria-label="Meta diária de questões">${[3, 5, 10, 20].map(n => `<button type="button" class="ficha" data-meta="${n}" aria-pressed="${prefs.meta === n}">${n} questões</button>`).join('')}</div>
 <div class="com-cena"><div><h2>Tema</h2><p class="secundario">Vale para as telas de estudo neste navegador. No automático, o PU fica diurno, com fundo branco, das 6h às 18h e noturno, com fundo preto, das 18h às 6h.</p></div>${ilustracaoHtml('configuracoes', {texto: false})}</div><fieldset class="escolha-tema"><legend class="oculto">Tema</legend>${Object.entries(TEMAS).map(([valor, nome]) => `<label class="opcao-tema"><input type="radio" name="tema" value="${valor}"${prefs.tema === valor ? ' checked' : ''}><span>${nome}</span></label>`).join('')}</fieldset>
@@ -1277,7 +1334,7 @@ ${publico && !matchMedia('(display-mode: standalone)').matches ? '<h2>PU a um to
 <h2>Atalhos do teclado</h2><p class="secundario">No computador, as teclas A a E marcam a alternativa e Enter confere.</p><div class="modos" role="group" aria-label="Atalhos do teclado"><button type="button" class="ficha" id="atalhos" aria-pressed="${prefs.atalhos !== false}">Letras A a E ${prefs.atalhos !== false ? 'ligadas' : 'desligadas'}</button></div>
 <h2>Dispositivos autorizados</h2><p class="secundario">Cada navegador em que você entra com a senha aparece nesta lista, até cinco. Revogar acesso encerra as sessões abertas naquele navegador.</p><div id="dispositivos"><p class="espera" role="status">Carregando dispositivos…</p></div>
 <h2>Dados e saída</h2><div class="acoes"><a class="botao discreto" href="#privacidade">Dados e segurança</a><button type="button" class="discreto" id="sair">Sair da conta</button></div>`, 'ipe');
-  ligarEscolhaProvas();
+  ligarEscolhaProvas(); ligarEscolhaMascote();
   if (gravacaoProvas.escolha) mostrarEstadoProvas('salvando', `${resumoProvas()} Salvando…`);
   else if (gravacaoProvas.falha) mostrarEstadoProvas('falha', 'Não foi possível salvar a última escolha das provas. Verifique a conexão.');
   $$('[data-meta]').forEach(b => b.onclick = () => { prefs.meta = Number(b.dataset.meta); prefs.alvo = null; acertarAlvo(); $$('[data-meta]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); informar(`Meta do dia: ${prefs.meta} questões.`); });
@@ -1330,9 +1387,11 @@ function verPrivacidade() {
 <p>Sair da conta encerra a sessão no servidor e apaga do aparelho a sessão, o resumo, as questões e o simulado. Continuam no aparelho as suas preferências (como a meta do dia), separadas por conta, e o código que identifica este navegador, que sozinho não abre a conta. O histórico continua na conta e volta quando você entrar de novo. Em Conta, você vê os navegadores autorizados, até cinco, e pode revogar cada um, o que encerra as sessões dele. Se você divide o celular ou o computador, use Sair da conta ao terminar. A conta de teste é compartilhada: nela, use só dados inventados.</p>
 <h2>Por quanto tempo e como apagar</h2><p>Ainda não há prazo definido para guardar os dados. O histórico continua guardado quando o PU reinicia, e uma cópia cifrada do banco é feita a cada hora no mesmo computador; nenhuma cópia é apagada sozinha. Ainda não há botão para apagar a conta, trocar a senha ou recuperar a senha esquecida. A administração do PU vai definir o prazo de guarda, a exclusão das cópias e o canal para esses pedidos.</p>
 <h2>Crianças e adolescentes</h2><p>Muitos estudantes de vestibular têm menos de 18 anos. O PU ainda não pergunta a idade nem pede a ciência de um responsável. As regras para esse público, que precisam seguir a LGPD e o melhor interesse de crianças e adolescentes, ainda estão em definição. Até lá, use só dados de teste nesta versão.</p>
+<h2>Medição anônima de visitas</h2><p>No endereço público, o PU mede as visitas de forma anônima, mas só depois de você tocar em Tudo bem no aviso. A medição não usa cookies nem guarda nada no seu aparelho, e cada visita recebe um código aleatório que não liga uma página à outra. Ela registra o caminho da página aberta, se você chegou de fora, só o domínio de onde veio, as marcações de campanha do endereço (utm), se havia um código de anúncio (apenas sim ou não), o tipo de tela (celular, tablet ou computador), cliques em links de contato e envio de formulários (só o fato de terem acontecido), quanto tempo a aba ficou visível e até onde você rolou. Nunca entram nome, e-mail, senha, respostas, IP, texto digitado nem o endereço completo. Quem usa Não rastrear ou o Global Privacy Control não é medido. Os avisos passam por uma caixa de correio da Ginga Mídia (Cloudflare), ficam cifrados por até 30 dias até serem lidos e os números agregados são guardados por até 13 meses (400 dias).</p><div id="estado-medicao"></div>
 <h2>Seus direitos</h2><p>A LGPD garante a você saber quais dados o PU tem e pedir acesso, correção e exclusão. Ainda não há canal definido nem responsável nomeado para receber esses pedidos, e a exclusão de conta ainda não existe no PU. Esta página descreve como o PU funciona hoje e não atesta conformidade com a LGPD.</p>
 <p><a href="https://www.gov.br/anpd/pt-br/assuntos/noticias/anpd-divulga-enunciado-sobre-o-tratamento-de-dados-pessoais-de-criancas-e-adolescentes" target="_blank" rel="noopener noreferrer">Orientação da ANPD sobre crianças e adolescentes</a></p>
 <div class="acoes"><a class="botao" href="#estudar">${painel ? 'Voltar ao estudo' : 'Voltar à entrada'}</a></div>`, 'mar');
+  if (publico) desenharEstadoMedicao();
 }
 function verNota() { tela('', 'sol'); PUSimulador.mostrar(conteudo); }
 

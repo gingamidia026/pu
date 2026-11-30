@@ -1,0 +1,74 @@
+[
+  {
+    "id": "onca",
+    "nome": "Onça",
+    "arquivo": "mascote-onca.svg",
+    "paleta": "Onça"
+  },
+  {
+    "id": "arara",
+    "nome": "Arara",
+    "arquivo": "mascote-arara.svg",
+    "paleta": "Correio"
+  },
+  {
+    "id": "tucano",
+    "nome": "Tucano",
+    "arquivo": "mascote-tucano.svg",
+    "paleta": "Laranja"
+  },
+  {
+    "id": "capivara",
+    "nome": "Capivara",
+    "arquivo": "mascote-capivara.svg",
+    "paleta": "Terra"
+  },
+  {
+    "id": "tatu",
+    "nome": "Tatu",
+    "arquivo": "mascote-tatu.svg",
+    "paleta": "Feira"
+  },
+  {
+    "id": "preguica",
+    "nome": "Preguiça",
+    "arquivo": "mascote-preguica.svg",
+    "paleta": "Mata"
+  },
+  {
+    "id": "lobo-guara",
+    "nome": "Lobo-guará",
+    "arquivo": "mascote-lobo-guara.svg",
+    "paleta": "Terra"
+  },
+  {
+    "id": "sapo",
+    "nome": "Sapo",
+    "arquivo": "mascote-sapo.svg",
+    "paleta": "Feira"
+  },
+  {
+    "id": "peixe",
+    "nome": "Peixe",
+    "arquivo": "mascote-peixe.svg",
+    "paleta": "Correio"
+  },
+  {
+    "id": "coruja",
+    "nome": "Coruja",
+    "arquivo": "mascote-coruja.svg",
+    "paleta": "Laranja"
+  },
+  {
+    "id": "macaco",
+    "nome": "Macaco",
+    "arquivo": "mascote-macaco.svg",
+    "paleta": "Mata"
+  },
+  {
+    "id": "tartaruga",
+    "nome": "Tartaruga",
+    "arquivo": "mascote-tartaruga.svg",
+    "paleta": "Onça"
+  }
+]

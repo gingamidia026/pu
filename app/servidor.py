@@ -42,8 +42,8 @@ PUBLICO = Path(__file__).parent / 'public'
 # Fontes (woff2) e ilustrações (webp, png) da identidade: nome simples, sem subpasta e sem "..". SVG fica de fora: no mesmo
 # domínio ele pode levar script. A mesma expressão está em ambiente/servidor.py e gerenciador/servidor.py (processos separados);
 # tests/fluida-navegador.mjs confere que as três são iguais.
-RECURSO_ESTATICO = re.compile(r'/(?:fontes/[a-z0-9][a-z0-9-]{0,60}\.woff2|ilustracoes/[a-z0-9][a-z0-9-]{0,60}\.(?:webp|png)|videos/pu-[a-z0-9-]{1,60}\.(?:mp4|webp))')
-TIPOS_ESTATICOS = {'mp4': 'video/mp4', 'woff2': 'font/woff2', 'webp': 'image/webp', 'png': 'image/png'}
+RECURSO_ESTATICO = re.compile(r'/(?:fontes/[a-z0-9][a-z0-9-]{0,60}\.woff2|ilustracoes/[a-z0-9][a-z0-9-]{0,60}\.(?:webp|png)|videos/pu-[a-z0-9-]{1,60}\.(?:mp4|webp)|mascotes/mascote-[a-z-]{2,30}\.svg)')
+TIPOS_ESTATICOS = {'mp4': 'video/mp4', 'woff2': 'font/woff2', 'webp': 'image/webp', 'png': 'image/png', 'svg': 'image/svg+xml'}
 MAPA = {q['id']: q for q in QUESTOES}
 # Recorte do catálogo pelas provas ativas de cada conta (Enem, Fuvest, Unesp, Unicamp, Famerp).
 RECORTE = provas.Recorte(QUESTOES)

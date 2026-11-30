@@ -71,7 +71,7 @@ const estatico = http.createServer((pedido, resposta) => {
   // Também as páginas de paginas/gerar.py: a porta do cadastro, as de leitura e a folha delas (docs/PAGINAS.md).
   const entradaOuPorta = caminho === '/' || caminho === '/criar-conta/';
   const arquivo = path.join(RAIZ, caminho.endsWith('/') ? caminho + 'index.html' : caminho);
-  if (!arquivo.startsWith(RAIZ) || !/^\/(index\.html)?$|^\/[a-z0-9-]+\/$|^\/paginas\/(?:estilo\.css|quadro\.js)$|^\/app\/public\/(?:(?:fontes|ilustracoes|videos)\/)?[a-z0-9][a-z0-9-]*(?:\.[a-z0-9]+)+$|^\/manifest\.webmanifest$|^\/icones\/[a-z0-9.-]+$/.test(caminho) || !fs.existsSync(arquivo)) { resposta.writeHead(404); return resposta.end(); }
+  if (!arquivo.startsWith(RAIZ) || !/^\/(index\.html)?$|^\/[a-z0-9-]+\/$|^\/paginas\/(?:estilo\.css|quadro\.js)$|^\/app\/public\/(?:(?:fontes|ilustracoes|videos|mascotes)\/)?[a-z0-9][a-z0-9-]*(?:\.[a-z0-9]+)+$|^\/coleta-ginga\.js$|^\/manifest\.webmanifest$|^\/icones\/[a-z0-9.-]+$/.test(caminho) || !fs.existsSync(arquivo)) { resposta.writeHead(404); return resposta.end(); }
   resposta.writeHead(200, {'Content-Type': {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.mp4': 'video/mp4', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json'}[path.extname(arquivo)]});
   // A política de conteúdo da entrada pública aponta para o intermediário real; no teste, para o simulado.
   resposta.end(entradaOuPorta ? fs.readFileSync(arquivo, 'utf8').replace('https://enem-ginga-conexao.sabrinaconradoadv.chatgpt.site', INTERMEDIARIO) : fs.readFileSync(arquivo));
@@ -604,6 +604,29 @@ const relogioReal = () => p.avaliar('(() => { if (window.__DataReal) { window.Da
 const estudoPronto = () => p.esperar('!document.body.classList.contains("sem-sessao") && document.querySelector("#conteudo").childElementCount && !document.querySelector(".espera")', 8000, 'tela de dentro');
 const escolherFuso = fuso => p.avaliar(`(() => { const s = document.querySelector("#fuso"); s.value = ${JSON.stringify(fuso)}; s.dispatchEvent(new Event("change", {bubbles: true})); return prefs.fuso; })()`);
 
+await item('mascote: grade com os 12 bichinhos, escolha salva na conta, no menu e no cabeçalho, sem envio de arquivo', async () => {
+  await abrirConta();
+  igual(await p.avaliar('document.querySelectorAll("[data-mascote]").length'), 12, 'doze mascotes');
+  igual(await p.avaliar('document.querySelectorAll("input[type=file]").length'), 0, 'sem envio de arquivo');
+  igual(await p.avaliar('prefs.mascote'), null, 'sem escolha no começo');
+  igual(await p.avaliar('document.querySelector("#menu a[href=\\"#conta\\"] svg")?.hasAttribute("hidden")'), false, 'ícone padrão no menu');
+  await p.clicar('[data-mascote=tucano]');
+  igual(await p.avaliar('prefs.mascote'), 'tucano', 'escolha guardada nas preferências');
+  igual(await p.avaliar('document.querySelector("[data-mascote=tucano]").getAttribute("aria-pressed")'), 'true', 'botão marcado');
+  certo(await p.avaliar('document.querySelector("#foto-conta img.mascote-conta")?.src.endsWith("mascote-tucano.svg")'), 'foto no cabeçalho da conta');
+  certo(await p.avaliar('document.querySelector("#menu a[href=\\"#conta\\"] img.mascote-menu")?.src.endsWith("mascote-tucano.svg")'), 'foto no menu');
+  igual(await p.avaliar('getComputedStyle(document.querySelector("#menu a[href=\\"#conta\\"] svg")).display'), 'none', 'ícone padrão some quando há foto');
+  certo(await p.avaliar('[...document.querySelectorAll(".mascote-opcao img, .mascote-menu, .mascote-conta")].every(i => i.complete && i.naturalWidth > 0)'), 'todos os SVG carregaram');
+  certo(await p.semRolagemLateral(), 'sem rolagem lateral na conta com a grade');
+  if (CAPTURAS) { await p.captura(path.join(CAPTURAS, 'mascote-conta-390.png')); await p.tamanho(1440, 900); await dormir(300); await p.captura(path.join(CAPTURAS, 'mascote-conta-1440.png')); await p.tamanho(390, 844); await dormir(300); }
+  await p.recarregar(); await estudoPronto(); await abrirConta();
+  igual(await p.avaliar('prefs.mascote'), 'tucano', 'escolha volta depois de recarregar');
+  certo(await p.avaliar('document.querySelector("#menu a[href=\\"#conta\\"] img.mascote-menu")?.dataset.id === "tucano"'), 'menu com a foto depois de recarregar');
+  await p.avaliar('localStorage.setItem(chavePrefs(), JSON.stringify({...prefs, mascote: "<img src=x onerror=alert(1)>"}))'); await p.recarregar(); await estudoPronto();
+  igual(await p.avaliar('prefs.mascote'), null, 'valor fora da lista é descartado');
+  await abrirConta(); await p.clicar('[data-mascote=sapo]'); await p.clicar('#sem-mascote');
+  igual(await p.avaliar('prefs.mascote'), null, 'volta ao ícone padrão'); igual(await p.avaliar('document.querySelectorAll(".mascote-menu").length'), 0, 'menu sem foto');
+});
 await item('tema: padrão automático, fuso detectado do navegador e, sem ele, o relógio do aparelho', async () => {
   await abrirConta();
   igual(await p.avaliar('prefs.tema'), 'automatico', 'padrão');
@@ -1231,6 +1254,31 @@ await item('endereços próprios: página de leitura sem JavaScript, sem pedido 
   igual(await p.avaliar('[...document.querySelectorAll("a.botao")].map(a => a.getAttribute("href"))'), ['/criar-conta/'], 'chamada única para a porta do cadastro');
   igual(await p.avaliar('getComputedStyle(document.querySelector("h1")).fontFamily.split(",")[0]'), '"Bricolage Grotesque"', 'fonte de títulos da identidade');
 });
+await item('medição anônima: aviso na entrada pública, nada carregado antes do aceite, Recusar lembra a escolha e Tudo bem carrega o script com data-cliente pu', async () => {
+  await p.tamanho(390, 844); await p.ir(URL_PUBLICA); await p.esperar('document.querySelector("#acesso")');
+  await p.avaliar('localStorage.removeItem("pu.medicao.v1")'); await p.recarregar(); await p.esperar('document.querySelector("#acesso")');
+  certo(await p.existe('.aviso-medicao'), 'aviso visível sem escolha');
+  igual(await p.avaliar('[...document.querySelectorAll(".aviso-medicao button")].map(b => b.innerText.trim())'), ['Tudo bem', 'Recusar'], 'botões');
+  certo(await p.avaliar('[...document.querySelectorAll(".aviso-medicao button")].every(b => b.getBoundingClientRect().height >= 44)'), 'botões com 44 px');
+  igual(await p.existe('script[data-cliente]'), false, 'nenhum script de medição antes do aceite');
+  await p.clicar('.aviso-medicao [data-medicao=nao]');
+  igual(await p.existe('.aviso-medicao'), false, 'aviso some'); igual(await p.existe('script[data-cliente]'), false, 'nada carregado depois de recusar');
+  await p.recarregar(); await p.esperar('document.querySelector("#acesso")'); await dormir(300);
+  igual(await p.existe('.aviso-medicao'), false, 'recusa lembrada'); igual(await p.existe('script[data-cliente]'), false, 'recusa lembrada sem script');
+  await p.avaliar('location.hash = "#privacidade"'); await p.esperar('document.querySelector("#estado-medicao [data-medicao]")');
+  certo((await p.texto('#estado-medicao')).includes('recusou'), 'privacidade mostra a recusa');
+  await p.clicar('#estado-medicao [data-medicao=sim]');
+  igual(await p.avaliar('(() => { const t = document.querySelector("script[data-cliente]"); return t && [t.dataset.cliente, t.dataset.caixa, t.dataset.caminhos, t.getAttribute("src")]; })()'), ['pu', 'https://ginga-medicao-caixa.ginga-midia.workers.dev/coleta', '/,/criar-conta', '/coleta-ginga.js'], 'tag da coleta');
+  await p.avaliar('localStorage.removeItem("pu.medicao.v1")'); await p.ir(URL_PUBLICA); await p.esperar('document.querySelector("#acesso")');
+  await p.clicar('.aviso-medicao [data-medicao=sim]'); await dormir(300);
+  igual(await p.avaliar('document.querySelectorAll("script[data-cliente=pu]").length'), 1, 'um script depois do Tudo bem');
+  await p.recarregar(); await p.esperar('document.querySelector("#acesso")'); await dormir(300);
+  igual(await p.avaliar('document.querySelectorAll("script[data-cliente=pu]").length'), 1, 'aceite lembrado: o script volta sem aviso');
+  igual(await p.existe('.aviso-medicao'), false, 'sem aviso depois do aceite');
+  certo((await fetch(URL_PUBLICA + '/coleta-ginga.js')).ok, 'coleta-ginga.js servido na raiz do site');
+  certo((await p.avaliar('document.querySelector("meta[http-equiv=Content-Security-Policy]").content')).includes('https://ginga-medicao-caixa.ginga-midia.workers.dev'), 'caixa liberada na política de conteúdo');
+  certo(await p.semRolagemLateral(), 'sem rolagem lateral');
+});
 await item('entrada pública: cadastro pelo intermediário cai direto na questão', async () => {
   await p.ir(URL_PUBLICA); await p.esperar('document.querySelector("#acesso")');
   igual(await p.avaliar('document.documentElement.dataset.publico'), '1', 'modo público');
@@ -1244,6 +1292,14 @@ await item('entrada pública: responder e seguir gasta uma viagem só', async ()
   await responder(); await seguinte(); await questaoPronta();
   const gasto = pedidosPublicos - antes; certo(gasto <= 2, 'viagens para responder e abrir a próxima: ' + gasto);
   await dormir(800);
+});
+await item('entrada pública: mascote escolhido na conta aparece no menu com o arquivo servido pelo site', async () => {
+  await p.avaliar('location.hash = "#conta"'); await p.esperar('document.querySelector("[data-mascote=onca]")');
+  await p.clicar('[data-mascote=onca]'); await dormir(300);
+  igual(await p.avaliar('document.querySelector(".mascote-menu").getAttribute("src")'), '/app/public/mascotes/mascote-onca.svg', 'caminho do mascote');
+  certo(await p.avaliar('document.querySelector(".mascote-menu").naturalWidth > 0 && [...document.querySelectorAll(".mascote-opcao img")].every(i => i.naturalWidth > 0)'), 'SVG carregados no endereço público');
+  certo(await p.semRolagemLateral(), 'sem rolagem lateral');
+  await p.clicar('#sem-mascote'); await p.avaliar('location.hash = "#estudar"'); await questaoPronta();
 });
 await item('entrada pública: recarregar mantém a sessão e abre na questão', async () => {
   await p.recarregar(); await questaoPronta(); igual(await hoje(), '1 de 5', 'ritmo preservado');

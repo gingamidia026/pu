@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 DADOS=Path('/dados')
 PUBLICO=Path('/site')
 # Mesma expressão de app/servidor.py (RECURSO_ESTATICO) e de gerenciador/servidor.py.
-RECURSO=re.compile(r'/(?:fontes/[a-z0-9][a-z0-9-]{0,60}\.woff2|ilustracoes/[a-z0-9][a-z0-9-]{0,60}\.(?:webp|png)|videos/pu-[a-z0-9-]{1,60}\.(?:mp4|webp))')
+RECURSO=re.compile(r'/(?:fontes/[a-z0-9][a-z0-9-]{0,60}\.woff2|ilustracoes/[a-z0-9][a-z0-9-]{0,60}\.(?:webp|png)|videos/pu-[a-z0-9-]{1,60}\.(?:mp4|webp)|mascotes/mascote-[a-z-]{2,30}\.svg)')
 class Site(BaseHTTPRequestHandler):
     def setup(self):
         super().setup();self.connection.settimeout(10)
