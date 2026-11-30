@@ -71,8 +71,8 @@ const estatico = http.createServer((pedido, resposta) => {
   // Também as páginas de paginas/gerar.py: a porta do cadastro, as de leitura e a folha delas (docs/PAGINAS.md).
   const entradaOuPorta = caminho === '/' || caminho === '/criar-conta/';
   const arquivo = path.join(RAIZ, caminho.endsWith('/') ? caminho + 'index.html' : caminho);
-  if (!arquivo.startsWith(RAIZ) || !/^\/(index\.html)?$|^\/[a-z0-9-]+\/$|^\/paginas\/(?:estilo\.css|quadro\.js)$|^\/app\/public\/(?:(?:fontes|ilustracoes)\/)?[a-z0-9][a-z0-9-]*(?:\.[a-z0-9]+)+$|^\/manifest\.webmanifest$|^\/icones\/[a-z0-9.-]+$/.test(caminho) || !fs.existsSync(arquivo)) { resposta.writeHead(404); return resposta.end(); }
-  resposta.writeHead(200, {'Content-Type': {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json'}[path.extname(arquivo)]});
+  if (!arquivo.startsWith(RAIZ) || !/^\/(index\.html)?$|^\/[a-z0-9-]+\/$|^\/paginas\/(?:estilo\.css|quadro\.js)$|^\/app\/public\/(?:(?:fontes|ilustracoes|videos)\/)?[a-z0-9][a-z0-9-]*(?:\.[a-z0-9]+)+$|^\/manifest\.webmanifest$|^\/icones\/[a-z0-9.-]+$/.test(caminho) || !fs.existsSync(arquivo)) { resposta.writeHead(404); return resposta.end(); }
+  resposta.writeHead(200, {'Content-Type': {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.mp4': 'video/mp4', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json'}[path.extname(arquivo)]});
   // A política de conteúdo da entrada pública aponta para o intermediário real; no teste, para o simulado.
   resposta.end(entradaOuPorta ? fs.readFileSync(arquivo, 'utf8').replace('https://enem-ginga-conexao.sabrinaconradoadv.chatgpt.site', INTERMEDIARIO) : fs.readFileSync(arquivo));
 }).listen(portaPublica, '127.0.0.1');
@@ -176,7 +176,7 @@ await item('entrada nova: faixa que corre, selos fora da leitura e botão princi
 });
 // Página de entrada de 14/11/2026: texto no HTML, seções na ordem do plano de páginas, provas de um lugar só, endereços do formulário,
 // duas fontes, contraste AA, formulário limpo e cabeçalho de compartilhamento igual nos dois index.html.
-const SECOES_ENTRADA = ['apresentacao', 'experimente', 'como-funciona', 'o-que-voce-ganha', 'provas', 'por-que', 'perguntas', 'entrar'];
+const SECOES_ENTRADA = ['apresentacao', 'experimente', 'como-funciona', 'em-movimento', 'o-que-voce-ganha', 'provas', 'por-que', 'perguntas', 'entrar'];
 await item('entrada de 14/11: texto da apresentação no HTML, seções na ordem, provas no ar de um lugar só, duas fontes e contraste AA', async () => {
   const bloco = arquivo => { const t = fs.readFileSync(path.join(RAIZ, arquivo), 'utf8'); const i = t.indexOf('<!-- entrada:inicio'), f = t.indexOf('<!-- entrada:fim -->'); certo(i > 0 && f > i, 'bloco da entrada em ' + arquivo); return t.slice(i, f); };
   const [raiz, aplicacao] = ['index.html', 'app/public/index.html'].map(bloco);

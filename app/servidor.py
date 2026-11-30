@@ -42,8 +42,8 @@ PUBLICO = Path(__file__).parent / 'public'
 # Fontes (woff2) e ilustrações (webp, png) da identidade: nome simples, sem subpasta e sem "..". SVG fica de fora: no mesmo
 # domínio ele pode levar script. A mesma expressão está em ambiente/servidor.py e gerenciador/servidor.py (processos separados);
 # tests/fluida-navegador.mjs confere que as três são iguais.
-RECURSO_ESTATICO = re.compile(r'/(?:fontes/[a-z0-9][a-z0-9-]{0,60}\.woff2|ilustracoes/[a-z0-9][a-z0-9-]{0,60}\.(?:webp|png))')
-TIPOS_ESTATICOS = {'woff2': 'font/woff2', 'webp': 'image/webp', 'png': 'image/png'}
+RECURSO_ESTATICO = re.compile(r'/(?:fontes/[a-z0-9][a-z0-9-]{0,60}\.woff2|ilustracoes/[a-z0-9][a-z0-9-]{0,60}\.(?:webp|png)|videos/pu-[a-z0-9-]{1,60}\.(?:mp4|webp))')
+TIPOS_ESTATICOS = {'mp4': 'video/mp4', 'woff2': 'font/woff2', 'webp': 'image/webp', 'png': 'image/png'}
 MAPA = {q['id']: q for q in QUESTOES}
 # Recorte do catálogo pelas provas ativas de cada conta (Enem, Fuvest, Unesp, Unicamp, Famerp).
 RECORTE = provas.Recorte(QUESTOES)
@@ -273,9 +273,9 @@ class API(BaseHTTPRequestHandler):
         caminho = self.path.split('?')[0]
         if caminho.startswith('/api/') and '?' in self.path:
             raise Erro(400, 'Parâmetros de consulta não permitidos.')
-        if metodo == 'GET' and caminho in ['/', '/app.js', '/tema-inicial.js', '/simulador.js', '/pesos-sisu.js', '/estilo.css', '/textura.svg']:
-            arquivo = PUBLICO / {'/': 'index.html', '/app.js': 'app.js', '/tema-inicial.js': 'tema-inicial.js', '/simulador.js': 'simulador.js', '/pesos-sisu.js': 'pesos-sisu.js', '/estilo.css': 'estilo.css', '/textura.svg': 'textura.svg'}[caminho]
-            tipo = {'/': 'text/html; charset=utf-8', '/app.js': 'text/javascript; charset=utf-8', '/tema-inicial.js': 'text/javascript; charset=utf-8', '/simulador.js': 'text/javascript; charset=utf-8', '/pesos-sisu.js': 'text/javascript; charset=utf-8', '/estilo.css': 'text/css; charset=utf-8', '/textura.svg': 'image/svg+xml'}[caminho]
+        if metodo == 'GET' and caminho in ['/', '/app.js', '/tema-inicial.js', '/simulador.js', '/pesos-sisu.js', '/videos-leves.js', '/estilo.css', '/textura.svg']:
+            arquivo = PUBLICO / {'/': 'index.html', '/app.js': 'app.js', '/tema-inicial.js': 'tema-inicial.js', '/simulador.js': 'simulador.js', '/pesos-sisu.js': 'pesos-sisu.js', '/videos-leves.js': 'videos-leves.js', '/estilo.css': 'estilo.css', '/textura.svg': 'textura.svg'}[caminho]
+            tipo = {'/': 'text/html; charset=utf-8', '/app.js': 'text/javascript; charset=utf-8', '/tema-inicial.js': 'text/javascript; charset=utf-8', '/simulador.js': 'text/javascript; charset=utf-8', '/pesos-sisu.js': 'text/javascript; charset=utf-8', '/videos-leves.js': 'text/javascript; charset=utf-8', '/estilo.css': 'text/css; charset=utf-8', '/textura.svg': 'image/svg+xml'}[caminho]
             return self.enviar(200, arquivo.read_bytes(), tipo)
         if metodo == 'GET' and RECURSO_ESTATICO.fullmatch(caminho) and (PUBLICO / caminho[1:]).is_file():
             return self.enviar(200, (PUBLICO / caminho[1:]).read_bytes(), TIPOS_ESTATICOS[caminho.rsplit('.', 1)[1]])
@@ -369,7 +369,7 @@ class API(BaseHTTPRequestHandler):
             conta = self.conta(con)
             if INDIVIDUAIS and metodo=='GET' and caminho.startswith('/site/'):
                 recurso=caminho[len('/site'):]
-                if recurso not in ['/','/app.js','/tema-inicial.js','/simulador.js','/pesos-sisu.js','/estilo.css','/textura.svg'] and not RECURSO_ESTATICO.fullmatch(recurso):raise Erro(404,'Página não encontrada.')
+                if recurso not in ['/','/app.js','/tema-inicial.js','/simulador.js','/pesos-sisu.js','/videos-leves.js','/estilo.css','/textura.svg'] and not RECURSO_ESTATICO.fullmatch(recurso):raise Erro(404,'Página não encontrada.')
                 resposta=ambiente(conta['id'],'site',caminho=recurso)
                 return self.enviar(200,base64.b64decode(resposta['corpo']),resposta['tipo'])
             if caminho == '/api/dispositivos':
