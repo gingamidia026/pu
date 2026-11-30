@@ -89,11 +89,13 @@ function ligarEscolhaMascote() {
 // O script coleta-ginga.js (anônimo, sem cookies) só é carregado depois do consentimento. A escolha fica em pu.medicao.v1 ("sim" ou "nao").
 const CHAVE_MEDICAO = 'pu.medicao.v1';
 const CAIXA_MEDICAO = 'https://ginga-medicao-caixa.ginga-midia.workers.dev/coleta';
+// Lista explícita (igual à de paginas/medicao.js): "/" vale só para a entrada; as páginas de leitura saem com o caminho verdadeiro; o resto vira "/outros".
+const CAMINHOS_MEDICAO = '/,/criar-conta,/acertos-e-nota-enem,/calculadora-nota-enem,/calendario-vestibulares,/notas-de-corte,/obras-obrigatorias,/plano-de-estudo,/provas-anteriores,/temas-de-redacao-enem';
 const escolhaMedicao = () => { const v = guarda.ler(CHAVE_MEDICAO); return v === 'sim' || v === 'nao' ? v : null; };
 function carregarMedicao() {
   if (document.querySelector('script[data-cliente="pu"]')) return;
   const tag = document.createElement('script');
-  tag.src = '/coleta-ginga.js'; tag.dataset.cliente = 'pu'; tag.dataset.caixa = CAIXA_MEDICAO; tag.dataset.caminhos = '/,/criar-conta'; tag.defer = true;
+  tag.src = '/coleta-ginga.js'; tag.dataset.cliente = 'pu'; tag.dataset.caixa = CAIXA_MEDICAO; tag.dataset.caminhos = CAMINHOS_MEDICAO; tag.defer = true;
   document.body.appendChild(tag);
 }
 function decidirMedicao(valor) {

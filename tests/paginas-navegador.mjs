@@ -64,7 +64,7 @@ for (const pagina of paginas) {
     igual(violacoes, [], 'violação da política de conteúdo');
     igual(pedidos.filter(u => /^(https?|wss?):/.test(u) && !u.startsWith(BASE + '/')), [], 'pedido a outro endereço');
     const scripts = [...new Set(pedidos.filter(u => u.startsWith(BASE + '/') && /\.js(\?|$)/.test(u)).map(u => new URL(u).pathname))];
-    const declarados = ['/paginas/quadro.js', ...(Array.isArray(pagina.script) ? pagina.script : pagina.script ? [pagina.script] : []).map(s => s.startsWith('/') ? s : '/paginas/' + s)];
+    const declarados = ['/paginas/quadro.js', '/paginas/medicao.js', ...(Array.isArray(pagina.script) ? pagina.script : pagina.script ? [pagina.script] : []).map(s => s.startsWith('/') ? s : '/paginas/' + s)];
     igual(scripts, declarados, 'só os scripts que a página declara');
   });
 }
@@ -225,7 +225,7 @@ await item('acertos e nota: quatro tabelas com rolagem só dentro da caixa, 1ª 
   verdade(await p.semRolagemLateral(), 'a página não rola para o lado');
   const fixa = await p.avaliar(`(() => { const caixa = document.querySelector('#matematica .rolagem'); const celula = caixa.querySelector('tbody td'); const antes = celula.getBoundingClientRect().left; caixa.scrollLeft = 300; return [antes, celula.getBoundingClientRect().left]; })()`);
   igual(fixa[0], fixa[1], '1ª coluna fica no lugar ao rolar a tabela');
-  igual(await p.avaliar(`[...document.querySelectorAll('script[src]')].map(s => s.getAttribute('src').split('?')[0])`), ['/paginas/quadro.js'], 'página sem script, só o quadro.js (proteção contra quadro de outro site)');
+  igual(await p.avaliar(`[...document.querySelectorAll('script[src]')].map(s => s.getAttribute('src').split('?')[0])`), ['/paginas/quadro.js', '/paginas/medicao.js'], 'página sem script próprio, só o quadro.js (proteção contra quadro de outro site) e o medicao.js (aviso da medição, sem rede antes do aceite)');
 });
 
 // Plano de estudo (frente perfil, 18/11/2026): relógio do aparelho em 17/11/2026, uma terça-feira.

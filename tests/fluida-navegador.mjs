@@ -71,7 +71,7 @@ const estatico = http.createServer((pedido, resposta) => {
   // Também as páginas de paginas/gerar.py: a porta do cadastro, as de leitura e a folha delas (docs/PAGINAS.md).
   const entradaOuPorta = caminho === '/' || caminho === '/criar-conta/';
   const arquivo = path.join(RAIZ, caminho.endsWith('/') ? caminho + 'index.html' : caminho);
-  if (!arquivo.startsWith(RAIZ) || !/^\/(index\.html)?$|^\/[a-z0-9-]+\/$|^\/paginas\/(?:estilo\.css|quadro\.js)$|^\/app\/public\/(?:(?:fontes|ilustracoes|videos|mascotes)\/)?[a-z0-9][a-z0-9-]*(?:\.[a-z0-9]+)+$|^\/coleta-ginga\.js$|^\/manifest\.webmanifest$|^\/icones\/[a-z0-9.-]+$/.test(caminho) || !fs.existsSync(arquivo)) { resposta.writeHead(404); return resposta.end(); }
+  if (!arquivo.startsWith(RAIZ) || !/^\/(index\.html)?$|^\/[a-z0-9-]+\/$|^\/paginas\/(?:estilo\.css|quadro\.js|medicao\.js)$|^\/app\/public\/(?:(?:fontes|ilustracoes|videos|mascotes)\/)?[a-z0-9][a-z0-9-]*(?:\.[a-z0-9]+)+$|^\/coleta-ginga\.js$|^\/manifest\.webmanifest$|^\/icones\/[a-z0-9.-]+$/.test(caminho) || !fs.existsSync(arquivo)) { resposta.writeHead(404); return resposta.end(); }
   resposta.writeHead(200, {'Content-Type': {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.mp4': 'video/mp4', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json'}[path.extname(arquivo)]});
   // A política de conteúdo da entrada pública aponta para o intermediário real; no teste, para o simulado.
   resposta.end(entradaOuPorta ? fs.readFileSync(arquivo, 'utf8').replace('https://enem-ginga-conexao.sabrinaconradoadv.chatgpt.site', INTERMEDIARIO) : fs.readFileSync(arquivo));
@@ -1249,8 +1249,8 @@ await item('endereços próprios: página de leitura sem JavaScript, sem pedido 
     certo(await p.semRolagemLateral(), 'sem rolagem lateral em ' + largura);
   }
   igual(pedidos.filter(u => !u.startsWith(URL_PUBLICA)), [], 'pedidos para fora do site');
-  // Único script: o quadro.js, que tira a página de um quadro de outro site (achado N5), do próprio site e sem nada embutido.
-  igual(await p.avaliar('[...document.scripts].filter(s => s.type !== "application/ld+json").map(s => [s.getAttribute("src").split("?")[0], s.textContent.trim()])'), [['/paginas/quadro.js', '']], 'só o quadro.js como script executável');
+  // Scripts: o quadro.js, que tira a página de um quadro de outro site (achado N5), e o medicao.js (aviso da medição), do próprio site e sem nada embutido.
+  igual(await p.avaliar('[...document.scripts].filter(s => s.type !== "application/ld+json").map(s => [s.getAttribute("src").split("?")[0], s.textContent.trim()])'), [['/paginas/quadro.js', ''], ['/paginas/medicao.js', '']], 'só o quadro.js e o medicao.js como scripts executáveis (sem aceite, nada da coleta)');
   igual(await p.avaliar('[...document.querySelectorAll("a.botao")].map(a => a.getAttribute("href"))'), ['/criar-conta/'], 'chamada única para a porta do cadastro');
   igual(await p.avaliar('getComputedStyle(document.querySelector("h1")).fontFamily.split(",")[0]'), '"Bricolage Grotesque"', 'fonte de títulos da identidade');
 });
@@ -1268,7 +1268,7 @@ await item('medição anônima: aviso na entrada pública, nada carregado antes 
   await p.avaliar('location.hash = "#privacidade"'); await p.esperar('document.querySelector("#estado-medicao [data-medicao]")');
   certo((await p.texto('#estado-medicao')).includes('recusou'), 'privacidade mostra a recusa');
   await p.clicar('#estado-medicao [data-medicao=sim]');
-  igual(await p.avaliar('(() => { const t = document.querySelector("script[data-cliente]"); return t && [t.dataset.cliente, t.dataset.caixa, t.dataset.caminhos, t.getAttribute("src")]; })()'), ['pu', 'https://ginga-medicao-caixa.ginga-midia.workers.dev/coleta', '/,/criar-conta', '/coleta-ginga.js'], 'tag da coleta');
+  igual(await p.avaliar('(() => { const t = document.querySelector("script[data-cliente]"); return t && [t.dataset.cliente, t.dataset.caixa, t.dataset.caminhos, t.getAttribute("src")]; })()'), ['pu', 'https://ginga-medicao-caixa.ginga-midia.workers.dev/coleta', '/,/criar-conta,/acertos-e-nota-enem,/calculadora-nota-enem,/calendario-vestibulares,/notas-de-corte,/obras-obrigatorias,/plano-de-estudo,/provas-anteriores,/temas-de-redacao-enem', '/coleta-ginga.js'], 'tag da coleta');
   await p.avaliar('localStorage.removeItem("pu.medicao.v1")'); await p.ir(URL_PUBLICA); await p.esperar('document.querySelector("#acesso")');
   await p.clicar('.aviso-medicao [data-medicao=sim]'); await dormir(300);
   igual(await p.avaliar('document.querySelectorAll("script[data-cliente=pu]").length'), 1, 'um script depois do Tudo bem');
@@ -1278,6 +1278,70 @@ await item('medição anônima: aviso na entrada pública, nada carregado antes 
   certo((await fetch(URL_PUBLICA + '/coleta-ginga.js')).ok, 'coleta-ginga.js servido na raiz do site');
   certo((await p.avaliar('document.querySelector("meta[http-equiv=Content-Security-Policy]").content')).includes('https://ginga-medicao-caixa.ginga-midia.workers.dev'), 'caixa liberada na política de conteúdo');
   certo(await p.semRolagemLateral(), 'sem rolagem lateral');
+});
+await item('medição anônima numa página solta: aviso igual ao da entrada, nada antes do aceite, escolha dividida com o app e caminhos verdadeiros', async () => {
+  const PAGINA = URL_PUBLICA + '/provas-anteriores/';
+  const CAMINHOS = '/,/criar-conta,/acertos-e-nota-enem,/calculadora-nota-enem,/calendario-vestibulares,/notas-de-corte,/obras-obrigatorias,/plano-de-estudo,/provas-anteriores,/temas-de-redacao-enem';
+  const limpar = async () => { await p.avaliar('localStorage.removeItem("pu.medicao.v1")'); await p.recarregar(); };
+  await p.tamanho(390, 844);
+  // O texto do aviso da entrada é o modelo.
+  await p.ir(URL_PUBLICA); await p.esperar('document.querySelector("#acesso")'); await limpar(); await p.esperar('document.querySelector(".aviso-medicao")');
+  const modelo = await p.avaliar('document.querySelector(".aviso-medicao p").firstChild.textContent');
+  // Sem escolha: o aviso aparece, com os mesmos botões, e nada da coleta é carregado.
+  await p.ir(PAGINA); await limpar(); await p.esperar('document.querySelector(".aviso-medicao")');
+  igual(await p.avaliar('document.documentElement.dataset.publico'), '1', 'página solta no modo público');
+  igual(await p.avaliar('document.querySelector(".aviso-medicao p").firstChild.textContent'), modelo, 'mesmo texto do aviso da entrada');
+  igual(await p.avaliar('document.querySelector(".aviso-medicao a").getAttribute("href")'), '/#privacidade', 'link para a política de privacidade');
+  igual(await p.avaliar('[...document.querySelectorAll(".aviso-medicao button")].map(b => b.innerText.trim())'), ['Tudo bem', 'Recusar'], 'botões do aviso');
+  certo(await p.avaliar('[...document.querySelectorAll(".aviso-medicao button")].every(b => b.getBoundingClientRect().height >= 44)'), 'botões com 44 px');
+  igual(await p.existe('script[data-cliente]'), false, 'nenhuma coleta antes do aceite');
+  igual(await p.avaliar('localStorage.getItem("pu.medicao.v1")'), null, 'nada gravado antes da escolha');
+  for (const largura of [320, 390]) { await p.tamanho(largura, 700); certo(await p.semRolagemLateral(), 'sem rolagem lateral com o aviso em ' + largura); }
+  await p.tamanho(390, 844);
+  const caixa = await p.avaliar('document.querySelector(".aviso-medicao").getBoundingClientRect().toJSON()');
+  certo(caixa.bottom <= 844 && caixa.left >= 0 && caixa.right <= 390, 'aviso dentro da tela');
+  certo((await p.avaliar('document.querySelector("meta[http-equiv=Content-Security-Policy]").content')).includes("connect-src https://ginga-medicao-caixa.ginga-midia.workers.dev;"), 'só a caixa liberada no connect-src');
+  // Recusar: o aviso some, nada é carregado e a recusa vale também na recarga e na entrada.
+  await p.clicar('.aviso-medicao [data-medicao=nao]');
+  igual(await p.existe('.aviso-medicao'), false, 'aviso some depois de Recusar'); igual(await p.existe('script[data-cliente]'), false, 'nada carregado depois de Recusar');
+  igual(await p.avaliar('localStorage.getItem("pu.medicao.v1")'), '"nao"', 'recusa gravada na mesma chave do app');
+  await p.recarregar(); await dormir(300);
+  igual(await p.existe('.aviso-medicao'), false, 'recusa lembrada'); igual(await p.existe('script[data-cliente]'), false, 'recusa lembrada sem coleta');
+  await p.ir(URL_PUBLICA); await p.esperar('document.querySelector("#acesso")'); await dormir(300);
+  igual(await p.existe('.aviso-medicao'), false, 'a entrada respeita a recusa feita na página solta');
+  // Tudo bem numa página solta: uma tag, com os mesmos atributos do app.
+  await p.ir(PAGINA); await limpar(); await p.esperar('document.querySelector(".aviso-medicao")');
+  const antes = await p.avaliar('Object.keys(localStorage).sort()');
+  // O Chrome de teste se declara automatizado e a coleta não mede navegador assim: no teste ele se declara comum, e a rede é simulada (nada sai).
+  await p.avaliar('Object.defineProperty(navigator, "webdriver", {get: () => false}); window.__envios = []; window.fetch = (u, o) => { window.__envios.push([u, o && o.body]); return Promise.resolve(new Response("")); }');
+  await p.clicar('.aviso-medicao [data-medicao=sim]'); await dormir(400);
+  igual(await p.existe('.aviso-medicao'), false, 'aviso some depois de Tudo bem');
+  igual(await p.avaliar('[...document.querySelectorAll("script[data-cliente]")].map(t => [t.dataset.cliente, t.dataset.caixa, t.dataset.caminhos, t.getAttribute("src")])'), [['pu', 'https://ginga-medicao-caixa.ginga-midia.workers.dev/coleta', CAMINHOS, '/coleta-ginga.js']], 'uma tag da coleta com data-cliente pu');
+  igual(await p.avaliar('Object.keys(localStorage).sort()'), [...new Set([...antes, 'pu.medicao.v1'])].sort(), 'a única gravação no aparelho é a escolha');
+  igual(await p.avaliar('document.cookie'), '', 'nenhum cookie');
+  const envios = await p.avaliar('window.__envios.map(e => [e[0], JSON.parse(e[1])])');
+  igual(envios.map(e => e[0]), envios.map(() => 'https://ginga-medicao-caixa.ginga-midia.workers.dev/coleta'), 'só para a caixa');
+  igual(envios[0][1].c + ' ' + envios[0][1].e + ' ' + envios[0][1].p, 'pu pagina /provas-anteriores/', 'a página solta sai com o caminho verdadeiro');
+  await p.recarregar(); await dormir(300);
+  igual(await p.avaliar('document.querySelectorAll("script[data-cliente=pu]").length'), 1, 'aceite lembrado: a coleta volta sem aviso'); igual(await p.existe('.aviso-medicao'), false, 'sem aviso depois do aceite');
+  // A escolha feita no app vale na página solta.
+  await p.ir(URL_PUBLICA); await p.esperar('document.querySelector("#acesso")'); await limpar(); await p.esperar('document.querySelector(".aviso-medicao")');
+  await p.clicar('.aviso-medicao [data-medicao=sim]'); await dormir(300);
+  await p.ir(PAGINA); await dormir(400);
+  igual(await p.existe('.aviso-medicao'), false, 'a página solta respeita o aceite feito na entrada'); igual(await p.avaliar('document.querySelectorAll("script[data-cliente=pu]").length'), 1, 'coleta carregada na página solta');
+  // Caminhos: o que não está na lista vira /outros e código ou dado pessoal no endereço vira :id.
+  const caminhoDe = async endereco => {
+    await p.ir(PAGINA); await limpar(); await p.esperar('document.querySelector(".aviso-medicao")');
+    await p.avaliar(`Object.defineProperty(navigator, "webdriver", {get: () => false}); history.replaceState(null, '', ${JSON.stringify(endereco)}); window.__envios = []; window.fetch = (u, o) => { window.__envios.push(JSON.parse(o.body)); return Promise.resolve(new Response("")); }`);
+    await p.clicar('.aviso-medicao [data-medicao=sim]'); await dormir(300);
+    return (await p.avaliar('window.__envios.find(e => e.e === "pagina")')).p;
+  };
+  igual(await caminhoDe('/painel/aluno/'), '/outros', 'tela fora da lista');
+  igual(await caminhoDe('/criar-conta/convite-12345678/'), '/criar-conta/:id/', 'código no endereço');
+  igual(await caminhoDe('/calculadora-nota-enem/'), '/calculadora-nota-enem/', 'página de leitura com o caminho verdadeiro');
+  igual(await caminhoDe('/notas-de-corte/fuvest/'), '/notas-de-corte/fuvest/', 'notas de corte com o caminho verdadeiro');
+  igual(await caminhoDe('/index.html'), '/outros', 'arquivo fora da lista');
+  await p.avaliar('localStorage.removeItem("pu.medicao.v1")');
 });
 await item('entrada pública: cadastro pelo intermediário cai direto na questão', async () => {
   await p.ir(URL_PUBLICA); await p.esperar('document.querySelector("#acesso")');

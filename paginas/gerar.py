@@ -458,6 +458,8 @@ def pagina_de_leitura(pagina, paginas, inicio, molde, versao_estilo, imagem, ima
         # sempre 'self': só arquivos do próprio site, nada embutido. Os demais scripts só vêm do campo "script".
         'script_src': "'self'",
         'quadro': f'<script src="/paginas/quadro.js?v={versoes_script["quadro.js"]}"></script>\n',
+        # Medição anônima só depois do "Tudo bem" (paginas/medicao.js): defer, igual aos demais, e a caixa liberada no connect-src do molde.
+        'medicao': f'<script src="/paginas/medicao.js?v={versoes_script["medicao.js"]}" defer></script>\n',
         'script': ''.join(f'<script src="{endereco_do_script(s)}?v={(versoes_script or {})[s]}" defer></script>\n' for s in scripts_de(pagina)),
     }
     return Template(molde).substitute(valores)
@@ -524,7 +526,7 @@ def gerar(saida, marcar=False, raiz=RAIZ, conteudo=None, hoje=None):
     inicio = next(p for p in paginas if p['tipo'] == 'entrada')
     molde = (PASTA / 'molde.html').read_text(encoding='utf-8')
     versao_estilo = hashlib.sha256((PASTA / 'estilo.css').read_bytes()).hexdigest()[:10]
-    versoes_script = {s: hashlib.sha256(arquivo_do_script(s).read_bytes()).hexdigest()[:10] for p in paginas for s in scripts_de(p) + ['quadro.js']}
+    versoes_script = {s: hashlib.sha256(arquivo_do_script(s).read_bytes()).hexdigest()[:10] for p in paginas for s in scripts_de(p) + ['quadro.js', 'medicao.js']}
     index_raiz = com_bloco((raiz / 'index.html').read_text(encoding='utf-8'), bloco_jsonld(inicio, inicio))
     index_app = com_bloco((raiz / 'app/public/index.html').read_text(encoding='utf-8'), bloco_jsonld(inicio, inicio))
     imagem = urlparse_caminho(meta_do_index(index_raiz, 'og:image'))

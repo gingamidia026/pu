@@ -28,6 +28,7 @@ gerar = importlib.util.module_from_spec(especificacao)
 especificacao.loader.exec_module(gerar)
 DOMINIO = gerar.DOMINIO
 INTERMEDIARIO = re.compile(r'chatgpt\.site|configuracao-publica\.js|/api/', re.I)
+CAIXA_ORIGEM = 'https://ginga-medicao-caixa.ginga-midia.workers.dev'
 
 
 class Leitor(HTMLParser):
@@ -186,8 +187,10 @@ class Paginas(unittest.TestCase):
                 self.assertEqual([r for r in lida.recursos if not r.startswith('/') or r.startswith('//')], [], 'recurso de terceiros')
                 self.assertNotRegex(lida.texto, INTERMEDIARIO)
                 politica = lida.metas['Content-Security-Policy']
-                for trecho in ("default-src 'self'", "connect-src 'none'", "form-action 'none'"):
+                # A única saída de rede permitida é a caixa da medição anônima (paginas/medicao.js), que só dispara depois do "Tudo bem".
+                for trecho in ("default-src 'self'", f"connect-src {CAIXA_ORIGEM};", "form-action 'none'"):
                     self.assertIn(trecho, politica)
+                self.assertIn('data-publico="1"', lida.texto, 'a medição só roda no endereço público')
                 scripts = re.findall(r'<script\b([^>]*)>', lida.texto)
                 externos = [a for a in scripts if 'application/ld+json' not in a]
                 # Toda página leva primeiro quadro.js (proteção contra quadro de outro site, N5), sem defer para esconder a
@@ -195,9 +198,10 @@ class Paginas(unittest.TestCase):
                 self.assertIn("script-src 'self'", politica)
                 self.assertNotIn('unsafe-inline', politica)
                 declarados = gerar.scripts_de(pagina)
-                self.assertEqual(len(externos), 1 + len(declarados), externos)
+                self.assertEqual(len(externos), 2 + len(declarados), externos)
                 self.assertRegex(externos[0], r'^ src="/paginas/quadro\.js\?v=[0-9a-f]{10}"$')
-                for atributos, nome in zip(externos[1:], declarados):
+                self.assertRegex(externos[1], r'^ src="/paginas/medicao\.js\?v=[0-9a-f]{10}" defer$')
+                for atributos, nome in zip(externos[2:], declarados):
                     self.assertRegex(atributos, r'^ src="' + re.escape(gerar.endereco_do_script(nome)) + r'\?v=[0-9a-f]{10}" defer$')
                 # Nenhum script embutido executável: só o bloco de dados estruturados.
                 self.assertEqual(len(re.findall(r'<script type="application/ld\+json">', lida.texto)), 1)
@@ -266,6 +270,61 @@ class Paginas(unittest.TestCase):
         for pagina in PAGINAS:
             if pagina['tipo'] in ('leitura', 'erro'):
                 self.assertIn('href="/criar-conta/"', ARQUIVO[pagina['endereco']].read_text(encoding='utf-8'))
+
+
+class Medicao(unittest.TestCase):
+    """Medição anônima (coleta-ginga.js, chave "pu"): o paginas/medicao.js das páginas de leitura e o app/public/app.js da entrada
+    têm de ter a mesma chave de escolha, o mesmo texto do aviso, a mesma caixa e a mesma lista de caminhos."""
+    APP = (RAIZ / 'app/public/app.js').read_text(encoding='utf-8')
+    PAGINA = (RAIZ / 'paginas/medicao.js').read_text(encoding='utf-8')
+
+    def constante(self, codigo, nome):
+        achado = re.search(r"const " + nome + r" = '([^']*)'", codigo)
+        self.assertIsNotNone(achado, nome)
+        return achado.group(1)
+
+    def test_mesma_chave_caixa_e_caminhos(self):
+        self.assertEqual(self.constante(self.APP, 'CHAVE_MEDICAO'), self.constante(self.PAGINA, 'CHAVE'))
+        self.assertEqual(self.constante(self.APP, 'CAIXA_MEDICAO'), self.constante(self.PAGINA, 'CAIXA'))
+        self.assertEqual(self.constante(self.APP, 'CAMINHOS_MEDICAO'), self.constante(self.PAGINA, 'CAMINHOS'))
+        self.assertEqual(self.constante(self.PAGINA, 'CAIXA').rsplit('/coleta', 1)[0], CAIXA_ORIGEM)
+
+    def test_lista_de_caminhos_cobre_as_paginas_e_nada_alem(self):
+        lista = self.constante(self.PAGINA, 'CAMINHOS').split(',')
+        enderecos = {p['endereco'] for p in PAGINAS if p['tipo'] in ('leitura', 'cadastro', 'entrada')}
+        for endereco in enderecos:
+            with self.subTest(endereco=endereco):
+                self.assertTrue(any(endereco == base or (base != '/' and endereco.startswith(base + '/')) for base in lista), 'caminho fora da lista')
+        for base in lista:
+            with self.subTest(base=base):
+                self.assertTrue(any(e == base or e.startswith(base + '/') for e in enderecos), 'item da lista sem página')
+        self.assertIn('/', lista)
+        for base in lista:
+            self.assertFalse(base.endswith('/') and base != '/', base)
+
+    def test_mesmo_texto_do_aviso_e_mesmo_modo_de_escolha(self):
+        aviso = re.search(r"<p>(O PU mede as visitas[^<]*?)<a href=", self.APP).group(1)
+        self.assertEqual(self.constante(self.PAGINA, 'TEXTO'), aviso)
+        for trecho in ("'Tudo bem'", "'Recusar'", "'/#privacidade'", "documentElement.dataset.publico !== '1'", 'JSON.stringify(valor)', "/coleta-ginga.js", "dataset.cliente = 'pu'"):
+            self.assertIn(trecho, self.PAGINA)
+        self.assertNotRegex(self.PAGINA, r'document\.cookie|sessionStorage|indexedDB')
+        self.assertEqual(len(re.findall(r'localStorage\.(?:set|get|remove)Item', self.PAGINA)), 2, 'só a leitura e a gravação da escolha')
+
+    def test_politica_de_privacidade_cita_a_medicao_e_os_13_meses(self):
+        texto = re.sub(r'\s+', ' ', self.APP)
+        for trecho in ('Medição anônima de visitas', 'guardados por até 13 meses', 'Não rastrear'):
+            self.assertIn(trecho, texto)
+        # O aviso das páginas soltas leva à mesma política e o rodapé de cada uma também.
+        for pagina in PAGINAS:
+            if pagina['tipo'] in ('leitura', 'erro'):
+                self.assertIn('href="/#privacidade"', ARQUIVO[pagina['endereco']].read_text(encoding='utf-8'))
+
+    def test_pagina_solta_nao_chama_a_coleta_sozinha(self):
+        for pagina in PAGINAS:
+            if pagina['tipo'] in ('leitura', 'erro'):
+                texto = ARQUIVO[pagina['endereco']].read_text(encoding='utf-8')
+                self.assertNotIn('coleta-ginga', texto, 'a tag da coleta só nasce depois do "Tudo bem"')
+                self.assertNotIn('data-cliente', texto)
 
 
 class PaginasUteis(unittest.TestCase):
@@ -468,7 +527,7 @@ class PlanoDeEstudo(unittest.TestCase):
         self.assertIn('INTERVALOS = [1, 3, 7]', (RAIZ / 'app/acompanhamento.py').read_text(encoding='utf-8'), 'a revisão do plano é a do PU')
         self.assertNotRegex(codigo, r'localStorage|sessionStorage|document\.cookie|\d{4}-\d{2}-\d{2}', 'não grava nada nem traz data escrita à mão')
         lida = ler(ARQUIVO[self.ENDERECO])
-        self.assertIn("connect-src 'none'", lida.texto)
+        self.assertIn(f"connect-src {CAIXA_ORIGEM};", lida.texto)
         self.assertIn('class="sem-script"', lida.texto)
 
     def test_bloco_plano_exige_script_e_datas(self):
